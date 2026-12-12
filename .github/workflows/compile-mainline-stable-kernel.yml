@@ -207,7 +207,7 @@ jobs:
             kernel-stable-${{ inputs.kernel_toolchain }}-${{ matrix.kernel_version }}-
 
       - name: Compile the kernel [ ${{ matrix.kernel_version }} ]
-        uses: yyf127/amlogic-s9xxx-armbian@e795ded63154f3612bdf6729bedd85bbb790be01
+        uses: yyf127/amlogic-s9xxx-armbian@cd316579bd0588518ddd058c64f5595f272fb056
         continue-on-error: true
         if: ${{ steps.disk.outputs.status == 'success' && !cancelled() }}
         with:
@@ -235,7 +235,7 @@ jobs:
           echo "=== Searching all likely kernel output dirs ==="
           # Composite action with docker_hostpath=/builder writes to /builder/compile-kernel/output
           # Without it, writes to github.action_path/compile-kernel/output
-          FILES=$(find /builder /home/runner/work/_actions /opt /github/workspace \
+          FILES=$(find /builder /home/runner/work /opt /github/workspace \
             -type f -name "*.tar.gz" 2>/dev/null | grep -E "(boot|dtb-allwinner|modules|header)-6\.12\..*-ophub\.tar\.gz" | sort -u)
           echo "Package files found:"
           echo "$FILES"
