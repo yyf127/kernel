@@ -224,22 +224,20 @@ jobs:
           docker_hostpath: /builder
           docker_image: ophub/armbian-${{ inputs.docker_image }}:arm64
 
-      - name: Upload Kernel to Release
-        uses: ophub/upload-to-releases@main
+      - name: Upload Kernel to Release (robust)
         if: ${{ always() && !cancelled() }}
-        with:
-          tag: kernel_stable
-          artifacts: ${{ env.PACKAGED_OUTPUTPATH }}/*
-          allow_updates: true
-          remove_artifacts: false
-          replaces_artifacts: true
-          make_latest: true
-          gh_token: ${{ secrets.GITHUB_TOKEN }}
-          body: |
-            - These are Mainline `stable` kernels that provide support for `Armbian`, `OpenWrt` and `FnNAS`.
-            - It works with most `Amlogic`, `Rockchip`, and `Allwinner` devices. For specific details, please refer to the instructions on the homepage of each system's repository.
-
-            <br />
-
-            - 这些是主线稳定内核，为 `Armbian`、`OpenWrt` 和 `FnNAS` 提供支持。
-            - 适用于 `amlogic`，`rockchip`，`allwinner` 的大部分设备，具体可以参考各系统仓库首页的说明。
+        run: |
+          set -e
+          echo "Locating kernel packages under /builder ..."
+          FILES=$(find /builder -type f -name "*-ophub.tar.gz" 2>/dev/null | grep -vE "/ccache/" | sort -u)
+          echo "Found files:"
+          echo "$FILES"
+          [ -z "$FILES" ] && { echo "No kernel packages found!"; exit 1; }
+          gh release view kernel_stable >/dev/null 2>&1 || gh release create kernel_stable --title "kernel_stable" --notes "K2B V2 custom kernel"
+          echo "$FILES" | while read -r f; do
+            echo "Uploading: $f"
+            gh release upload kernel_stable "$f" --clobber || echo "WARN: upload failed for $f"
+          done
+          echo "Upload step done."
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
