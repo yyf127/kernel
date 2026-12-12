@@ -207,7 +207,7 @@ jobs:
             kernel-stable-${{ inputs.kernel_toolchain }}-${{ matrix.kernel_version }}-
 
       - name: Compile the kernel [ ${{ matrix.kernel_version }} ]
-        uses: ophub/amlogic-s9xxx-armbian@main
+        uses: yyf127/amlogic-s9xxx-armbian@e795ded63154f3612bdf6729bedd85bbb790be01
         continue-on-error: true
         if: ${{ steps.disk.outputs.status == 'success' && !cancelled() }}
         with:
@@ -228,6 +228,10 @@ jobs:
         if: ${{ always() && !cancelled() }}
         run: |
           set +e
+          echo "=== PACKAGED_OUTPUTPATH from action env: ${{ env.PACKAGED_OUTPUTPATH }} ==="
+          echo "=== PACKAGED_STATUS from action env: ${{ env.PACKAGED_STATUS }} ==="
+          echo "=== env-out dir listing ==="
+          ls -lh "${{ env.PACKAGED_OUTPUTPATH }}/" 2>/dev/null || echo "(env path empty)"
           echo "=== Searching all likely kernel output dirs ==="
           # Composite action with docker_hostpath=/builder writes to /builder/compile-kernel/output
           # Without it, writes to github.action_path/compile-kernel/output
