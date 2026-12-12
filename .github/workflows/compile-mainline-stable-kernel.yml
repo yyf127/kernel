@@ -18,6 +18,7 @@ on:
         options:
           - unifreq
           - ophub
+          - yyf127
       kernel_version:
         description: "Select kernel version"
         required: false
