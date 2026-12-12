@@ -228,8 +228,8 @@ jobs:
         if: ${{ always() && !cancelled() }}
         run: |
           set -e
-          echo "Locating kernel packages under /builder ..."
-          FILES=$(find /builder /opt /github/workspace -type f \( -name "boot-*-ophub.tar.gz" -o -name "dtb-*-ophub.tar.gz" -o -name "modules-*-ophub.tar.gz" -o -name "header-*-ophub.tar.gz" -o -name "*-6.12.*-ophub.tar.gz" \) 2>/dev/null | sort -u)
+          echo "Locating kernel packages under /home/runner/work/_actions ..."
+          FILES=$(find /home/runner/work/_actions -type f -name "*.tar.gz" 2>/dev/null | grep -vE "/ccache/" | sort -u)
           [ -z "$FILES" ] && FILES=$(find / -xdev -type f -name "*-ophub.tar.gz" 2>/dev/null | grep -vE "/ccache/" | sort -u)
           echo "Found files:"
           echo "$FILES"
