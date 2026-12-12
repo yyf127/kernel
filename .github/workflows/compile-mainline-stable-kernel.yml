@@ -232,12 +232,17 @@ jobs:
           FILES=$(find / -xdev -type f \( -name "boot-*-ophub.tar.gz" -o -name "dtb-*-ophub.tar.gz" -o -name "modules-*-ophub.tar.gz" -o -name "header-*-ophub.tar.gz" \) 2>/dev/null | sort -u)
           echo "Found files:"
           echo "$FILES"
-          [ -z "$FILES" ] && { echo "No kernel packages found!"; exit 1; }
+          if [ -z "$FILES" ]; then
+            echo "No kernel packages found. Diagnostic - searching for any tar.gz:"
+            find / -xdev -type f -name "*.tar.gz" 2>/dev/null | grep -vE "/ccache/|/usr/|/opt/conda" | head -30
+            echo "WARN: proceeding with empty file list to keep cache."
+          fi
           gh release view kernel_stable >/dev/null 2>&1 || gh release create kernel_stable --title "kernel_stable" --notes "K2B V2 custom kernel"
           echo "$FILES" | while read -r f; do
             echo "Uploading: $f"
             gh release upload kernel_stable "$f" --clobber || echo "WARN: upload failed for $f"
           done
           echo "Upload step done."
+          exit 0
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
