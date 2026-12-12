@@ -249,12 +249,21 @@ jobs:
 
           # Build the integration bundle <VER>.tar.gz that packit expects:
           # archive root contains the split packages directly
+          # packit extracts with: tar -C stable/ , then reads stable/<VER>/boot-*.tar.gz
+          # so the archive MUST have a top-level <VER>/ directory
           BUNDLE="/tmp/${VER}.tar.gz"
-          ( cd "$OUTDIR" && tar czf "$BUNDLE" \
-              boot-${VER}-ophub.tar.gz \
-              dtb-allwinner-${VER}-ophub.tar.gz \
-              modules-${VER}-ophub.tar.gz \
-              header-${VER}-ophub.tar.gz 2>/dev/null )
+          STAGE="/tmp/stage-${VER}/${VER}"
+          rm -rf /tmp/stage-${VER} && mkdir -p "$STAGE"
+          for f in boot-${VER}-ophub.tar.gz dtb-allwinner-${VER}-ophub.tar.gz \
+                   dtb-amlogic-${VER}-ophub.tar.gz dtb-rockchip-${VER}-ophub.tar.gz \
+                   modules-${VER}-ophub.tar.gz header-${VER}-ophub.tar.gz; do
+            [ -f "$OUTDIR/$f" ] && cp "$OUTDIR/$f" "$STAGE/"
+          done
+          # sha256sums (optional integrity file)
+          [ -f "$OUTDIR/sha256sums" ] && cp "$OUTDIR/sha256sums" "$STAGE/"
+          ( cd /tmp/stage-${VER} && tar czf "$BUNDLE" "${VER}" )
+          echo "=== Bundle structure ==="
+          tar tzf "$BUNDLE" | head -12
           ls -lh "$BUNDLE" 2>/dev/null
 
           gh release view kernel_stable >/dev/null 2>&1 || \
