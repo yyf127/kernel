@@ -227,23 +227,49 @@ jobs:
       - name: Upload Kernel to Release (robust)
         if: ${{ always() && !cancelled() }}
         run: |
-          set -e
-          echo "Locating kernel packages under /home/runner/work/_actions ..."
-          FILES=$(find /home/runner/work/_actions -type f -name "*.tar.gz" 2>/dev/null | grep -vE "/ccache/" | sort -u)
-          [ -z "$FILES" ] && FILES=$(find / -xdev -type f -name "*-ophub.tar.gz" 2>/dev/null | grep -vE "/ccache/" | sort -u)
-          echo "Found files:"
+          set +e
+          echo "=== Searching all likely kernel output dirs ==="
+          # Composite action with docker_hostpath=/builder writes to /builder/compile-kernel/output
+          # Without it, writes to github.action_path/compile-kernel/output
+          FILES=$(find /builder /home/runner/work/_actions /opt /github/workspace \
+            -type f -name "*.tar.gz" 2>/dev/null | grep -E "(boot|dtb-allwinner|modules|header)-6\.12\..*-ophub\.tar\.gz" | sort -u)
+          echo "Package files found:"
           echo "$FILES"
           if [ -z "$FILES" ]; then
-            echo "No kernel packages found. Diagnostic - searching for any tar.gz:"
-            find / -xdev -type f -name "*.tar.gz" 2>/dev/null | grep -vE "/ccache/|/usr/|/opt/conda" | head -30
-            echo "WARN: proceeding with empty file list to keep cache."
+            echo "=== Fallback: whole-filesystem tar.gz scan ==="
+            find / -type f -name "*.tar.gz" 2>/dev/null | grep -vE "/ccache/|/usr/|/proc/|/sys/" | head -40
           fi
-          gh release view kernel_stable >/dev/null 2>&1 || gh release create kernel_stable --title "kernel_stable" --notes "K2B V2 custom kernel"
-          echo "$FILES" | while read -r f; do
-            echo "Uploading: $f"
-            gh release upload kernel_stable "$f" --clobber || echo "WARN: upload failed for $f"
-          done
-          echo "Upload step done."
+          [ -z "$FILES" ] && { echo "FATAL: no kernel packages anywhere"; exit 0; }
+
+          # Determine version (e.g. 6.12.121) from package names
+          VER=$(echo "$FILES" | grep -oP '6\.12\.[0-9]+' | sort -urV | head -n1)
+          echo "Kernel version: $VER"
+          OUTDIR=$(dirname $(echo "$FILES" | head -n1))
+          echo "Output dir: $OUTDIR"
+
+          # Build the integration bundle <VER>.tar.gz that packit expects:
+          # archive root contains the split packages directly
+          BUNDLE="/tmp/${VER}.tar.gz"
+          ( cd "$OUTDIR" && tar czf "$BUNDLE" \
+              boot-${VER}-ophub.tar.gz \
+              dtb-allwinner-${VER}-ophub.tar.gz \
+              modules-${VER}-ophub.tar.gz \
+              header-${VER}-ophub.tar.gz 2>/dev/null )
+          ls -lh "$BUNDLE" 2>/dev/null
+
+          gh release view kernel_stable >/dev/null 2>&1 || \
+            gh release create kernel_stable --title "kernel_stable" --notes "K2B V2 custom kernel 6.12"
+          echo "=== Uploading bundle + deb packages ==="
+          gh release upload kernel_stable "$BUNDLE" --clobber && echo "BUNDLE UPLOADED OK"
+          # Also upload deb set as deb-<VER>.tar.gz (packit optional)
+          DEBS=$(find "$OUTDIR" -type f -name "*.deb" 2>/dev/null | sort)
+          if [ -n "$DEBS" ]; then
+            DEBBUNDLE="/tmp/deb-${VER}.tar.gz"
+            ( cd "$OUTDIR" && tar czf "$DEBBUNDLE" *.deb 2>/dev/null )
+            gh release upload kernel_stable "$DEBBUNDLE" --clobber && echo "DEB UPLOADED OK"
+          fi
+          echo "=== Release assets now ==="
+          gh release view kernel_stable --json assets --jq '.assets[].name'
           exit 0
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
