@@ -229,7 +229,7 @@ jobs:
         run: |
           set -e
           echo "Locating kernel packages under /builder ..."
-          FILES=$(find /builder -type f -name "*-ophub.tar.gz" 2>/dev/null | grep -vE "/ccache/" | sort -u)
+          FILES=$(find / -xdev -type f \( -name "boot-*-ophub.tar.gz" -o -name "dtb-*-ophub.tar.gz" -o -name "modules-*-ophub.tar.gz" -o -name "header-*-ophub.tar.gz" \) 2>/dev/null | sort -u)
           echo "Found files:"
           echo "$FILES"
           [ -z "$FILES" ] && { echo "No kernel packages found!"; exit 1; }
